@@ -3,6 +3,7 @@ import '../models/health_record.dart';
 import '../models/weight_goal.dart';
 import '../services/storage_service.dart';
 import '../services/analysis_service.dart';
+import '../services/record_backup.dart';
 
 /// 어플리케이션의 상태(State)를 관리하고 비즈니스 로직을 처리하는 프로바이더입니다.
 /// 화면(UI)은 이 프로바이더를 구독하여 데이터 변경 시 자동으로 화면을 갱신합니다.
@@ -439,6 +440,51 @@ class HealthProvider extends ChangeNotifier {
       await _storageService.saveUserCredentials(_userCredentials);
       notifyListeners();
     }
+  }
+
+  String exportBackup() {
+    if (!isLoggedIn) throw StateError('로그인 후 기록을 내보내세요.');
+    return RecordBackup(
+            records: _records,
+            height: _height,
+            targetWeight: _targetWeight,
+            weightGoal: _weightGoal)
+        .encode();
+  }
+
+  /// Merge only new IDs into the active profile; existing records stay intact.
+  Future<int> importBackup(RecordBackup backup) async {
+    if (!isLoggedIn) throw StateError('로그인 후 기록을 가져오세요.');
+    final ids = _records.map((record) => record.id).toSet();
+    final added =
+        backup.records.where((record) => !ids.contains(record.id)).toList();
+    final storage = _storageService;
+    if (storage is LocalStorageService) {
+      await storage.mergeRecords(added);
+    } else {
+      for (final record in added) {
+        await storage.saveRecord(record);
+      }
+    }
+    _records = await storage.loadRecords();
+    if (_height == null && backup.height != null) {
+      await storage.saveHeight(backup.height!);
+      _height = backup.height;
+    }
+    if (_weightGoal == null && _targetWeight == null) {
+      if (backup.weightGoal != null) {
+        await storage.saveWeightGoal(backup.weightGoal);
+        _weightGoal = backup.weightGoal;
+      }
+      final target = backup.weightGoal?.targetWeight ?? backup.targetWeight;
+      if (target != null) {
+        await storage.saveTargetWeight(target);
+        _targetWeight = target;
+      }
+    }
+    // Importing data never sends health records to an AI service.
+    notifyListeners();
+    return added.length;
   }
 
   /// 새로운 건강 기록을 등록하거나, 기존 기록을 수정합니다.

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
 import '../providers/health_provider.dart';
 import 'goal_screen.dart';
+import '../widgets/backup_card.dart';
 
 /// 앱의 설정을 조정하는 화면입니다.
 /// 키와 목표 체중을 입력하여 BMI를 계산하고, 다크 모드를 설정할 수 있습니다.
@@ -604,6 +605,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: theme.colorScheme.onSurface.withOpacity(0.5),
                 ),
               ),
+              const SizedBox(height: 20),
+
+              const BackupCard(),
               const SizedBox(height: 20),
 
               // 사용자 프로필 표시 및 로그아웃 카드

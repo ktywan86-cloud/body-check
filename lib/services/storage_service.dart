@@ -161,10 +161,33 @@ class LocalStorageService implements StorageService {
     try {
       final List<String> jsonStringList =
           records.map((item) => item.toJson()).toList();
-      await _prefs!.setStringList(_scopedKey(_keyRecords), jsonStringList);
+      final ok =
+          await _prefs!.setStringList(_scopedKey(_keyRecords), jsonStringList);
+      if (!ok) throw StateError('저장 실패');
     } catch (e) {
-      print('Error saving local records: $e');
+      throw StateError('기록을 저장하지 못했습니다. 저장 공간을 확인하세요.');
     }
+  }
+
+  /// One storage write for an import, so a quota failure cannot save half a file.
+  Future<void> mergeRecords(List<HealthRecord> incoming) async {
+    if (incoming.isEmpty) return;
+    if (_useFallback || _prefs == null) {
+      throw StateError('저장소가 준비되지 않았습니다. 기존 앱의 기록을 유지해 주세요.');
+    }
+    // Import must not replace a damaged existing store with an empty list.
+    final List<HealthRecord> current;
+    try {
+      final raw = _prefs!.getStringList(_scopedKey(_keyRecords)) ?? <String>[];
+      current = raw.map(HealthRecord.fromJson).toList();
+    } catch (_) {
+      throw StateError('기존 기록을 읽지 못했습니다. 원본 기록을 유지해 주세요.');
+    }
+    final byId = {for (final record in current) record.id: record};
+    for (final record in incoming) {
+      byId.putIfAbsent(record.id, () => record);
+    }
+    await _saveLocalRecordsOnly(byId.values.toList());
   }
 
   @override

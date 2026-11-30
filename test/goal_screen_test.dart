@@ -169,9 +169,9 @@ void main() {
     await provider.login('테스터', '1234');
 
     final now = DateTime.now();
-    // 이번 달의 과거 날짜 (오늘이 1일이면 2일은 미래가 되므로 전날을 고름)
-    final pickDay = now.day > 1 ? 1 : 2;
-    final pickDate = DateTime(now.year, now.month, pickDay);
+    // 월초에도 미래 기록이 되지 않도록 실제 전날을 선택합니다.
+    final pickDate = DateTime(now.year, now.month, now.day - 1);
+    final pickDay = pickDate.day;
     await provider.saveRecord(HealthRecord(
         id: 'past', date: pickDate, weight: 83.4, mealStatus: 'normal'));
     await provider.saveRecord(
@@ -183,6 +183,12 @@ void main() {
     // 시작일 입력칸을 눌러 달력에서 날짜 선택
     await tester.tap(find.textContaining('(오늘)'));
     await tester.pumpAndSettle();
+    if (pickDate.month != now.month || pickDate.year != now.year) {
+      final labels = MaterialLocalizations.of(
+          tester.element(find.byType(DatePickerDialog)));
+      await tester.tap(find.byTooltip(labels.previousMonthTooltip));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.descendant(
         of: find.byType(Dialog), matching: find.text('$pickDay')));
     await tester.pumpAndSettle();
